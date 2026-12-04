@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Tests only need to read the checked-out repository.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Cover the oldest supported Python and the Windows development setup.
+        include:
+          - os: ubuntu-latest
+            python: "3.10"
+          - os: windows-latest
+            python: "3.12"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      # Tests use fake API clients and require no API key.
+      - name: Run offline tests
+        run: python -m pytest -q
+
+  release:
+    # Release only a main-branch push that passed every test matrix entry.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: semantic-release-main
+      cancel-in-progress: false
+    steps:
+      - name: Check out release branch and tags
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+      # Use the tested commit even if a newer push arrived during CI.
+      - name: Select tested commit
+        env:
+          TESTED_SHA: ${{ github.sha }}
+        run: git reset --hard "$TESTED_SHA"
+      - name: Create semantic version and GitHub release
+        uses: python-semantic-release/python-semantic-release@v10.7.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}

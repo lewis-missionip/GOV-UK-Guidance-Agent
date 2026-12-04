@@ -1,0 +1,7 @@
+# Convert GOV.UK Content API HTML to plain text.
+beautifulsoup4>=4.12,<5
+
+# Model API, GOV.UK HTTP requests, and local .env loading.
+openai>=2,<3
+requests>=2.32,<3
+python-dotenv>=1,<2
