@@ -88,15 +88,22 @@ def dispatch_tool_call(
             # Search yields candidate paths. Fetching a page supplies its text.
             return {"results": search_govuk(value, session=session)}
         if tool_name == "get_govuk_page":
-            return extract_govuk_page_text(get_govuk_page(value, session=session))
-
-        return save_note(value, notes_dir=notes_dir)
+            page = extract_govuk_page_text(get_govuk_page(value, session=session))
+        else:
+            return save_note(value, notes_dir=notes_dir)
     except ValueError as error:
         # Tools can reject an argument's format or an unexpected API payload.
         return {"error": str(error)}
     except OSError:
         # HTTP transport and filesystem errors may expose local configuration.
         return {"error": f"{tool_name} failed during an HTTP or filesystem operation."}
+
+    # An evaluation can compare citations with pages whose text reached the
+    # model. Log the public URL only, after retrieval and extraction succeed.
+    append_audit_event(
+        log_path, session_id, "page_retrieved", details={"url": page["url"]},
+    )
+    return page
 
 
 def run_agent(

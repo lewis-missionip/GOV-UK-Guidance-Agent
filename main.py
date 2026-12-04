@@ -1,21 +1,31 @@
 """Command-line entry point for the GOV.UK guidance agent."""
 
 import argparse
+import json
 import sys
+from pathlib import Path
 from time import monotonic
 from uuid import uuid4
 
 from govuk_agent.agent import run_agent
 from govuk_agent.config import load_settings
+from govuk_agent.evaluation import run_evaluation
 
 
 def main() -> int:
-    """Run a single question or prompt for questions until the user exits."""
+    """Run a single question, prompt interactively, or evaluate saved cases."""
     # A missing question selects interactive mode. An explicitly supplied
     # question must contain text so a blank shell argument gets a clear error.
     parser = argparse.ArgumentParser(description="Ask a question about GOV.UK guidance.")
     parser.add_argument("question", nargs="?", help="Leave blank for interactive mode.")
+    # An optional path lets a reviewer override the default evaluation dataset.
+    parser.add_argument(
+        "--eval", nargs="?", const=Path("evals/cases.json"), type=Path,
+        metavar="CASES", help="Run saved evaluation cases (default: evals/cases.json).",
+    )
     args = parser.parse_args()
+    if args.eval is not None and args.question is not None:
+        parser.error("choose either a question or --eval")
     if args.question is not None and not args.question.strip():
         parser.error("question must contain non-whitespace text")
 
@@ -36,14 +46,34 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 1
 
-    print(f"Model: {settings.model} | audit log: {settings.audit_log}")
-    # Group all audit events from this invocation under one ID.
-    session_id = str(uuid4())
     try:
         # Keep separate clients for model requests and public GOV.UK requests.
         # The context managers close both clients when the CLI exits.
         with OpenAI(api_key=settings.api_key, base_url=settings.base_url) as client:
             with requests.Session() as session:
+                if args.eval is not None:
+                    try:
+                        results = run_evaluation(
+                            args.eval, client=client, model=settings.model, session=session,
+                        )
+                    except (ValueError, KeyError, TypeError) as error:
+                        print(f"Could not run the evaluation: {error}", file=sys.stderr)
+                        return 1
+
+                    # Keep stdout as JSON so it can be saved or read by tools.
+                    # Exit status reflects automated checks and completion only.
+                    print(json.dumps({"model": settings.model, "results": results}, indent=2))
+                    passed = results and all(
+                        result["stopped"] == "completed"
+                        and result["expected_source_cited"]
+                        and result["all_citations_retrieved"]
+                        for result in results
+                    )
+                    return 0 if passed else 1
+
+                print(f"Model: {settings.model} | audit log: {settings.audit_log}")
+                # Group audit events from this invocation under one ID.
+                session_id = str(uuid4())
                 while True:
                     # Share clients and the audit session ID across questions.
                     # Each question starts a fresh API conversation in run_agent.

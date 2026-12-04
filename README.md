@@ -64,6 +64,16 @@ flowchart LR
 
 ## Quick start
 
+Clone the project and enter its directory:
+
+```bash
+git clone https://github.com/lewis-missionip/GOV-UK-Guidance-Agent.git
+cd GOV-UK-Guidance-Agent
+```
+
+If you already cloned the project, open that directory and run `git pull --ff-only`
+to get the latest changes.
+
 Use Python 3.10 or newer. From the repository root, set up the environment for your shell.
 
 **Windows PowerShell**
@@ -139,6 +149,15 @@ for how this would be taken into a real departmental environment (data residency
 on-premise and open-weight options, SSO, model gateway, observability, rollout).
 
 ## Measuring quality
+
+Run the local evaluation cases with `python main.py --eval`. The command uses
+the configured OpenAI model and live GOV.UK tools. To use a different dataset,
+pass its path after `--eval`.
+
+The JSON report includes answers, retrieved and cited URLs, elapsed time, and
+token usage. Exit code `1` means a case failed to complete or failed its
+automated citation checks. Review each answer against the case's
+`pass_criteria` for factual accuracy and support.
 
 The companion [`llm-eval-harness`](https://github.com/lewis-missionip/llm-eval-harness)
 is intended to compare this agent with a no-tools baseline on accuracy, source

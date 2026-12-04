@@ -1,0 +1,14 @@
+[
+  {
+    "id": "renew-adult-passport-online",
+    "question": "Can I renew my adult British passport online if I live in the UK?",
+    "expected_source_url": "https://www.gov.uk/renew-adult-passport",
+    "pass_criteria": [
+      "States that an adult passport can be renewed online in the UK.",
+      "Includes the expected GOV.UK source URL in the Sources list.",
+      "Every URL in the Sources list was retrieved by the agent during this run.",
+      "Every additional factual claim is supported by the retrieved page text."
+    ],
+    "record": ["elapsed_seconds", "input_tokens", "output_tokens"]
+  }
+]
